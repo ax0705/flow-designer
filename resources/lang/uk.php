@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'невідомий вид кроку',
         'subprocess_unavailable' => 'процес для підпроцесу недоступний або вимкнений',
         'subprocess_loop' => 'підпроцеси запускають один одного по колу',
+        'subprocess_limit' => 'забагато підпроцесів одночасно',
     ],
     'describe' => [
         'manual' => 'Запускається вручну',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Процес «{process}» ({subject}): крок «{step}» досі не виконано.',
         'action' => [
             'unknown' => 'Дії «:key» на сервері немає.',
+            'param_invalid' => 'Значення поля «:field» не входить до дозволених варіантів.',
             'crashed' => 'Внутрішня помилка дії — повторимо.',
             'retried_note' => 'Дію повторив(ла) :name.',
             'task_title' => 'Не вдалося: {last.action} — {subject}',

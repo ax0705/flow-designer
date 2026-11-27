@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'unbekannte Schrittart',
         'subprocess_unavailable' => 'der Prozess für den Teilprozess ist nicht verfügbar oder ausgeschaltet',
         'subprocess_loop' => 'Teilprozesse starten sich gegenseitig im Kreis',
+        'subprocess_limit' => 'zu viele Unterprozesse auf einmal',
     ],
     'describe' => [
         'manual' => 'Wird manuell gestartet',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Prozess „{process}“ ({subject}): Schritt „{step}“ ist noch nicht erledigt.',
         'action' => [
             'unknown' => 'Die Aktion „:key“ gibt es auf dem Server nicht.',
+            'param_invalid' => 'Der Wert von „:field“ gehört nicht zu den erlaubten Optionen.',
             'crashed' => 'Interner Fehler der Aktion — wird wiederholt.',
             'retried_note' => 'Aktion wiederholt von :name.',
             'task_title' => 'Fehlgeschlagen: {last.action} — {subject}',

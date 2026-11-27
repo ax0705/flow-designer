@@ -12,13 +12,18 @@ use FlowDesigner\Model\Definition;
 use FlowDesigner\Model\Instance;
 use FlowDesigner\Schema;
 use FlowDesigner\Storage\MemoryStore;
+use FlowDesigner\Storage\PdoStore;
+use FlowDesigner\Storage\SchemaInstaller;
 use FlowDesigner\Support\FrozenClock;
 use FlowDesigner\Support\TaskFinished;
 use PHPUnit\Framework\TestCase;
 
 abstract class EngineTestCase extends TestCase
 {
-    protected MemoryStore $store;
+    /** MemoryStore, or PdoStore on a real database when FLOW_TEST_DSN is set (see PdoStoreTest). */
+    protected MemoryStore|PdoStore $store;
+
+    private ?\PDO $pdo = null;
     protected RecordingTasks $tasks;
     protected RecordingNotifier $notifier;
     protected FrozenClock $clock;
@@ -30,7 +35,15 @@ abstract class EngineTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->store = new MemoryStore();
+        $dsn = (string) getenv('FLOW_TEST_DSN');
+        if ($dsn === '') {
+            $this->store = new MemoryStore();
+        } else {
+            $this->pdo = new \PDO($dsn, (string) getenv('FLOW_TEST_USER'), (string) getenv('FLOW_TEST_PASSWORD'), [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+            $this->dropTables();
+            (new SchemaInstaller($this->pdo, 'et_'))->install();
+            $this->store = new PdoStore($this->pdo, 'et_');
+        }
         $this->tasks = new RecordingTasks();
         $this->notifier = new RecordingNotifier();
         $this->clock = new FrozenClock(new \DateTimeImmutable('2026-01-05 09:00:00', new \DateTimeZone('UTC')));
@@ -48,6 +61,37 @@ abstract class EngineTestCase extends TestCase
         $this->schema = new Schema($this->catalog, $this->config);
         $this->engine = new Engine($this->store, $this->config, $this->catalog, new RoleDirectory(['sales' => ['u1', 'u2'], 'boss' => ['b1']]),
             $this->tasks, $this->notifier, clock: $this->clock);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->pdo !== null) {
+            $this->dropTables();
+        }
+    }
+
+    private function dropTables(): void
+    {
+        foreach (['definitions', 'instances', 'steps', 'log', 'inbox', 'tasks'] as $table) {
+            $this->pdo?->exec('DROP TABLE IF EXISTS et_' . $table);
+        }
+    }
+
+    /** @return list<Instance> All instances of a tenant. */
+    protected function instancesOf(string $tenant = 't1'): array
+    {
+        return $this->store instanceof PdoStore ? $this->store->instances($tenant, [], 1000) : array_values(array_filter($this->store->instances(), static fn (Instance $i) => $i->tenant === $tenant));
+    }
+
+    /** @return list<array{from: string, to: string}> A chain of steps. */
+    protected function line(string ...$nodes): array
+    {
+        $edges = [];
+        for ($i = 0; $i < count($nodes) - 1; $i++) {
+            $edges[] = ['from' => $nodes[$i], 'to' => $nodes[$i + 1]];
+        }
+
+        return $edges;
     }
 
     /** @param array<string, mixed> $graph @param array<string, mixed> $trigger */

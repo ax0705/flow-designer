@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'unknown step type',
         'subprocess_unavailable' => 'the subprocess is unavailable or switched off',
         'subprocess_loop' => 'subprocesses start each other in a loop',
+        'subprocess_limit' => 'too many subprocesses at once',
     ],
     'describe' => [
         'manual' => 'Started by hand',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Process “{process}” ({subject}): step “{step}” is still not done.',
         'action' => [
             'unknown' => 'Action “:key” is not available on the server.',
+            'param_invalid' => 'The value of “:field” is not one of the allowed options.',
             'crashed' => 'Internal action error — will retry.',
             'retried_note' => 'Action retried by :name.',
             'task_title' => 'Failed: {last.action} — {subject}',

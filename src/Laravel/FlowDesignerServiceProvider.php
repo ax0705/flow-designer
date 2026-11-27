@@ -69,6 +69,7 @@ final class FlowDesignerServiceProvider extends ServiceProvider
                 maxEdges: (int) ($c['max_edges'] ?? 200),
                 timezone: (string) ($c['timezone'] ?? $app['config']->get('app.timezone', 'UTC')),
                 dateFormat: (string) ($c['date_format'] ?? 'd.m H:i'),
+                maxSubprocessesPerCall: (int) ($c['max_subprocesses_per_call'] ?? 100),
             );
         });
         $this->app->singleton(Translator::class, static function (Application $app): Translator {

@@ -35,6 +35,7 @@ return [
     'max_nodes' => 80,
     'max_edges' => 200,
     'max_subprocess_depth' => 3,
+    'max_subprocesses_per_call' => 100,
 
     // Schedule `flow:tick` every minute automatically (timers, time limits, retries, reminders).
     'schedule' => true,

@@ -13,11 +13,11 @@
         "psr/log": "^1.1 || ^2.0 || ^3.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^9.0 || ^10.0",
+        "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
         "phpunit/phpunit": "^10.5 || ^11.0"
     },
     "suggest": {
-        "illuminate/support": "To use the Laravel service provider, migrations and artisan commands (Laravel 10, 11, 12)."
+        "illuminate/support": "To use the Laravel service provider, migrations and artisan commands (Laravel 11, 12, 13)."
     },
     "autoload": {
         "psr-4": {

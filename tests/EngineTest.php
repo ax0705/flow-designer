@@ -10,16 +10,6 @@ use FlowDesigner\Support\TaskFinished;
 
 final class EngineTest extends EngineTestCase
 {
-    private function line(string ...$nodes): array
-    {
-        $edges = [];
-        for ($i = 0; $i < count($nodes) - 1; $i++) {
-            $edges[] = ['from' => $nodes[$i], 'to' => $nodes[$i + 1]];
-        }
-
-        return $edges;
-    }
-
     public function test_task_to_actor_then_end(): void
     {
         $definition = $this->define('simple', [

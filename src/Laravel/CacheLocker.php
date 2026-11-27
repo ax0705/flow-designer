@@ -16,7 +16,7 @@ final class CacheLocker implements Locker
     /** @var array<string, int> */
     private array $held = [];
 
-    public function __construct(private readonly Repository $cache, private readonly int $seconds = 120, private readonly int $waitSeconds = 15)
+    public function __construct(private readonly Repository $cache, private readonly int $seconds = 600, private readonly int $waitSeconds = 15)
     {
     }
 

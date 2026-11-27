@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'tundmatu sammu liik',
         'subprocess_unavailable' => 'alamprotsessi protsess pole saadaval või on välja lülitatud',
         'subprocess_loop' => 'alamprotsessid käivitavad üksteist ringiratast',
+        'subprocess_limit' => 'liiga palju alamprotsesse korraga',
     ],
     'describe' => [
         'manual' => 'Käivitatakse käsitsi',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Protsess „{process}“ ({subject}): samm „{step}“ on endiselt tegemata.',
         'action' => [
             'unknown' => 'Toimingut „:key“ serveris pole.',
+            'param_invalid' => 'Välja „:field” väärtus ei ole lubatud valikute hulgas.',
             'crashed' => 'Toimingu sisemine viga — kordame.',
             'retried_note' => 'Toimingut kordas :name.',
             'task_title' => 'Ebaõnnestus: {last.action} — {subject}',

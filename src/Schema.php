@@ -414,7 +414,11 @@ final class Schema
             return null;
         }
 
-        return preg_match('~^https://[^\s<>"\']+$~i', $url) || preg_match('~^/[^/\s<>"\']~', $url) || preg_match('/^\{(data|last|vars)\.[a-z0-9_.]+\}$/i', $url) ? $url : null;
+        if (preg_match('/^\{(data|last|vars)\.[a-z0-9_.]+\}$/i', $url)) {
+            return $url;   // checked again after filling (Engine)
+        }
+
+        return Support\Urls::safe((string) preg_replace('/\{[a-z_]+(?:\.[a-z0-9_]+)*\}/i', 'x', $url)) ? $url : null;
     }
 
     /** A text: string or {locale: text}; tags stripped, cut to $max. @return string|array<string, string> */

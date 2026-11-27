@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'nieznany rodzaj kroku',
         'subprocess_unavailable' => 'proces podprocesu jest niedostępny lub wyłączony',
         'subprocess_loop' => 'podprocesy uruchamiają się nawzajem w kółko',
+        'subprocess_limit' => 'zbyt wiele podprocesów naraz',
     ],
     'describe' => [
         'manual' => 'Uruchamiany ręcznie',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Proces „{process}” ({subject}): krok „{step}” nadal nie jest wykonany.',
         'action' => [
             'unknown' => 'Akcji „:key” nie ma na serwerze.',
+            'param_invalid' => 'Wartość pola „:field” nie należy do dozwolonych opcji.',
             'crashed' => 'Wewnętrzny błąd akcji — ponowimy.',
             'retried_note' => 'Akcję ponowił(a) :name.',
             'task_title' => 'Nie udało się: {last.action} — {subject}',

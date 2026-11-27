@@ -1,5 +1,7 @@
 # Flow Designer
 
+[![tests](https://github.com/ax0705/flow-designer/actions/workflows/tests.yml/badge.svg)](https://github.com/ax0705/flow-designer/actions/workflows/tests.yml)
+
 **Візуальний конструктор бізнес-процесів і рушій процесів для PHP 8.1+.** Намалюйте процес у браузері — задачі людям,
 погодження, умови, таймери, очікування подій, паралельні гілки, підпроцеси, дії вашої системи — опублікуйте,
 і рушій його виконає. Працює з **Laravel** і **звичайним PHP** (будь-який фреймворк, будь-яка CRM).
@@ -27,11 +29,14 @@
 composer require ax0705/flow-designer
 ```
 
+Перевіряється після кожної зміни: PHP 8.1 – 8.5; Laravel 12 і 13 (11 працює, але вже не отримує виправлень безпеки); MySQL 8, PostgreSQL 17, SQLite.
+
 ## За 30 рядків (звичайний PHP)
 
 ```php
 use FlowDesigner\{Catalog, Config, Engine, Schema};
 use FlowDesigner\Designer\{Definitions, DesignerConfig};
+use FlowDesigner\Locks\FileLocker;
 use FlowDesigner\Storage\{PdoStore, SchemaInstaller};
 use FlowDesigner\Tasks\PdoTaskGateway;
 
@@ -42,7 +47,7 @@ $catalog = (new Catalog())->event('deal.won', 'Угоду виграно')->sele
 $config  = new Config(locales: ['uk'], locale: 'uk');
 $store   = new PdoStore($pdo);
 $tasks   = new PdoTaskGateway($pdo);
-$engine  = new Engine($store, $config, $catalog, new MyDirectory(), $tasks);
+$engine  = new Engine($store, $config, $catalog, new MyDirectory(), $tasks, locker: new FileLocker(__DIR__ . '/locks'));
 
 // сторінка конструктора: надрукуйте JSON (new DesignerConfig($catalog, $config))->designer($draft, 'main', 'uk', $urls)
 // + <script src="vendor/ax0705/flow-designer/dist/flow-designer.js">; збереження й публікація — через Definitions.
@@ -74,7 +79,8 @@ php -S 127.0.0.1:8090 -t examples/plain-php
 ## Розробка
 
 ```bash
-composer install && vendor/bin/phpunit      # тести PHP
+composer install && vendor/bin/phpunit      # тести PHP (SQLite)
+FLOW_TEST_DSN='pgsql:host=127.0.0.1;dbname=flow' FLOW_TEST_USER=… FLOW_TEST_PASSWORD=… vendor/bin/phpunit   # на справжній базі
 npm install && npm run build                # перезбирає dist/ (результат комітиться)
 ```
 

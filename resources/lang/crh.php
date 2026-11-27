@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'bilinmegen adım türü',
         'subprocess_unavailable' => 'alt protsess içün protsess yoq ya da söndürilgen',
         'subprocess_loop' => 'alt protsessler biri-birini dairede başlatalar',
+        'subprocess_limit' => 'bir vaqıtta pek çoq alt protsess',
     ],
     'describe' => [
         'manual' => 'Elnen başlatıla',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => '«{process}» protsessi ({subject}): «{step}» adımı alâ daa yapılmadı.',
         'action' => [
             'unknown' => '«:key» areketi serverde yoq.',
+            'param_invalid' => '«:field» meydanınıñ qıymeti izin berilgen variantlar arasında degil.',
             'crashed' => 'Areketniñ içki hatası — tekrarlarmız.',
             'retried_note' => 'Areketni :name tekrarladı.',
             'task_title' => 'Olmadı: {last.action} — {subject}',

@@ -1,0 +1,72 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.combo.php }} · ${{ matrix.combo.laravel }} · ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mysql, pgsql]
+        combo:
+          - { php: '8.1', laravel: 'plain PHP' }
+          - { php: '8.2', laravel: 'Laravel 12' }
+          - { php: '8.3', laravel: 'Laravel 12' }
+          - { php: '8.3', laravel: 'Laravel 13' }
+          - { php: '8.4', laravel: 'Laravel 12' }
+          - { php: '8.4', laravel: 'Laravel 13' }
+          - { php: '8.5', laravel: 'Laravel 13' }
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: flow }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: flow }
+        ports: ['5432:5432']
+        options: --health-cmd=pg_isready --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.combo.php }}
+          extensions: pdo, pdo_sqlite, pdo_mysql, pdo_pgsql, mbstring
+          coverage: none
+      - name: Dependencies
+        run: |
+          case "${{ matrix.combo.laravel }}" in
+            'plain PHP')  composer remove --dev --no-update orchestra/testbench && rm tests/LaravelTest.php ;;
+            'Laravel 12') composer require --dev --no-update 'orchestra/testbench:^10.0' ;;
+            'Laravel 13') composer require --dev --no-update 'orchestra/testbench:^11.0' ;;
+          esac
+          composer update --no-interaction --no-progress --prefer-dist
+      - name: Tests
+        env:
+          FLOW_TEST_DSN: ${{ matrix.db == 'mysql' && 'mysql:host=127.0.0.1;port=3306;dbname=flow;charset=utf8mb4' || matrix.db == 'pgsql' && 'pgsql:host=127.0.0.1;port=5432;dbname=flow' || '' }}
+          FLOW_TEST_USER: ${{ matrix.db == 'mysql' && 'root' || matrix.db == 'pgsql' && 'postgres' || '' }}
+          FLOW_TEST_PASSWORD: ${{ matrix.db == 'mysql' && 'root' || matrix.db == 'pgsql' && 'postgres' || '' }}
+        run: vendor/bin/phpunit
+
+  bundle:
+    name: Browser bundle matches the sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - name: dist/ is up to date
+        run: git diff --exit-code -- dist || (echo "Run npm run build and commit dist/" && exit 1)

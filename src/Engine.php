@@ -13,6 +13,7 @@ use FlowDesigner\Contracts\Locker;
 use FlowDesigner\Contracts\Notifier;
 use FlowDesigner\Contracts\Store;
 use FlowDesigner\Contracts\TaskGateway;
+use FlowDesigner\Contracts\UserFilter;
 use FlowDesigner\Locks\NullLocker;
 use FlowDesigner\Model\Definition;
 use FlowDesigner\Model\Instance;
@@ -29,6 +30,7 @@ use FlowDesigner\Support\SystemClock;
 use FlowDesigner\Support\TaskFinished;
 use FlowDesigner\Support\TaskRequest;
 use FlowDesigner\Support\Texts;
+use FlowDesigner\Support\Urls;
 use FlowDesigner\Support\Translator;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -59,6 +61,10 @@ final class Engine
     private array $starting = [];
 
     private int $lockDepth = 0;
+
+    /** Subprocesses launched during the current call of the engine (reset when the outermost lock is taken). */
+    private int $subprocessesLaunched = 0;
+
 
     /** Children to stop once the parent's lock is released (no cross-waiting locks). @var list<array{0: string, 1: string}> */
     private array $toCancel = [];
@@ -133,9 +139,31 @@ final class Engine
         if (!preg_match('/^[a-z][a-z0-9_.-]{2,79}$/', $event) || !$subject->isValid()) {
             return $result;
         }
-        if ($eventId !== null && $this->store->eventSeen($eventId)) {
-            return ['duplicate' => true] + $result;
+        if ($eventId === null) {
+            return $this->processEvent($tenant, $event, $subject, $data, $actorId, $actorName, $result);
         }
+        // The same event delivered twice (even at the same moment, to two servers) is processed once; ids are per tenant.
+        $key = substr(hash('sha256', $tenant . "\0" . $eventId), 0, 32);
+        $this->locker->run('flow:e:' . $key, function () use ($key, $tenant, $event, $subject, $data, $actorId, $actorName, &$result): void {
+            if ($this->store->eventSeen($key)) {
+                $result['duplicate'] = true;
+
+                return;
+            }
+            $result = $this->processEvent($tenant, $event, $subject, $data, $actorId, $actorName, $result);
+            $this->store->rememberEvent($key, $tenant, $event);
+        });
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array{advanced: int, started: int, duplicate: bool} $result
+     * @return array{advanced: int, started: int, duplicate: bool}
+     */
+    private function processEvent(string $tenant, string $event, Subject $subject, array $data, ?string $actorId, ?string $actorName, array $result): array
+    {
         $actorName = $actorName !== null ? mb_substr($actorName, 0, 160) : null;
 
         // 1) Who waits for this event for this subject.
@@ -174,10 +202,6 @@ final class Engine
             $result['started']++;
         }
 
-        if ($eventId !== null) {
-            $this->store->rememberEvent($eventId, $tenant, $event);
-        }
-
         return $result;
     }
 
@@ -196,6 +220,11 @@ final class Engine
         $this->locked($instance->id, function (Instance $instance) use ($finished, $m, &$handled): void {
             $step = $this->activeStep($instance, $m[2]);
             if ($step === null || !$instance->isRunning() || !in_array($finished->key, $step->tasks, true)) {
+                return;
+            }
+            if (!$this->acceptsOutcome($instance, $step, $finished->outcome)) {
+                $this->logger?->warning('flow-designer: task outcome not allowed for the step', ['key' => $finished->key, 'outcome' => mb_substr($finished->outcome, 0, 40)]);
+
                 return;
             }
             $handled = true;
@@ -253,11 +282,11 @@ final class Engine
     // ================================================================ managing a running process
 
     /** Stop the process: active steps close, their tasks are cancelled, subprocesses stop too. */
-    public function cancel(Instance|string $instance, ?string $actorId = null, ?string $actorName = null): bool
+    public function cancel(Instance|string $instance, ?string $actorId = null, ?string $actorName = null, ?string $tenant = null): bool
     {
         $done = false;
-        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, &$done): void {
-            if (!$instance->isRunning()) {
+        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, $tenant, &$done): void {
+            if (!$instance->isRunning() || ($tenant !== null && $instance->tenant !== $tenant)) {
                 return;
             }
             $this->stopActive($instance, $this->texts->trans('log.cancelled_note', ['name' => $actorName ?: '—']));
@@ -280,11 +309,11 @@ final class Engine
      * Pause: people's tasks stay open but the process does not move on — timers and reminders wait,
      * task decisions and events are kept and applied after resume().
      */
-    public function pause(Instance|string $instance, ?string $actorId = null, ?string $actorName = null): bool
+    public function pause(Instance|string $instance, ?string $actorId = null, ?string $actorName = null, ?string $tenant = null): bool
     {
         $done = false;
-        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, &$done): void {
-            if (!$instance->isRunning() || $instance->isPaused()) {
+        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, $tenant, &$done): void {
+            if (!$instance->isRunning() || $instance->isPaused() || ($tenant !== null && $instance->tenant !== $tenant)) {
                 return;
             }
             $instance->pausedAt = $this->now();
@@ -299,11 +328,11 @@ final class Engine
     }
 
     /** Resume: timers and reminders move by the paused time, kept decisions and events are applied in order. */
-    public function resume(Instance|string $instance, ?string $actorId = null, ?string $actorName = null): bool
+    public function resume(Instance|string $instance, ?string $actorId = null, ?string $actorName = null, ?string $tenant = null): bool
     {
         $done = false;
-        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, &$done): void {
-            if (!$instance->isPaused() || $instance->pausedAt === null) {
+        $this->locked($this->idOf($instance), function (Instance $instance) use ($actorId, $actorName, $tenant, &$done): void {
+            if (!$instance->isPaused() || $instance->pausedAt === null || ($tenant !== null && $instance->tenant !== $tenant)) {
                 return;
             }
             $seconds = max(0, $this->now()->getTimestamp() - $instance->pausedAt->getTimestamp());
@@ -357,12 +386,12 @@ final class Engine
     }
 
     /** "Retry now" for a system action step (from the process page): a task for people is closed, attempts start over. */
-    public function retryAction(Instance|string $instance, string $nodeId, ?string $actorId = null, ?string $actorName = null): bool
+    public function retryAction(Instance|string $instance, string $nodeId, ?string $actorId = null, ?string $actorName = null, ?string $tenant = null): bool
     {
         $done = false;
-        $this->locked($this->idOf($instance), function (Instance $instance) use ($nodeId, $actorId, $actorName, &$done): void {
+        $this->locked($this->idOf($instance), function (Instance $instance) use ($nodeId, $actorId, $actorName, $tenant, &$done): void {
             $step = $this->activeStep($instance, $nodeId);
-            if ($step === null || $step->type !== 'action' || !$instance->isRunning() || $instance->isPaused()) {
+            if ($step === null || $step->type !== 'action' || !$instance->isRunning() || $instance->isPaused() || ($tenant !== null && $instance->tenant !== $tenant)) {
                 return;
             }
             $this->closeTasks($instance, $step, 'cancelled', $this->texts->trans('engine.action.retried_note', ['name' => $actorName ?: '—']));
@@ -701,12 +730,25 @@ final class Engine
         } else {
             $context = $this->context($instance);
             $params = [];
+            $invalid = null;
             foreach ($action->params($instance->tenant, $this->config->locale) as $param) {
                 $value = $node['params'][$param['name']] ?? ($param['default'] ?? null);
-                $params[$param['name']] = in_array($param['type'] ?? '', ['text', 'textarea'], true) && is_string($value) ? Texts::fill($value, $context) : $value;
+                $type = (string) ($param['type'] ?? 'text');
+                if ($type === 'select' && $value !== null && $value !== '' && !empty($param['options'])
+                    && !in_array((string) $value, array_map(static fn ($o) => (string) ($o['value'] ?? ''), (array) $param['options']), true)) {
+                    $invalid = (string) ($param['label'] ?? $param['name']);   // only this tenant's options, never a value typed into the schema
+                }
+                $params[$param['name']] = match ($type) {
+                    'text', 'textarea' => is_string($value) ? Texts::fill($value, $context) : $value,
+                    'number' => is_numeric($value) ? $value + 0 : null,
+                    'bool' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+                    default => $value,
+                };
             }
             $vars = (array) ($instance->context['vars'] ?? []);
-            try {
+            if ($invalid !== null) {
+                $result = ActionResult::fail($this->texts->trans('engine.action.param_invalid', ['field' => $invalid]));
+            } else try {
                 $result = $action->run(new ActionContext(
                     $instance->tenant, $instance->id, $step->node, $this->visits($instance, $step->node), $attempt, $instance->subject(),
                     $instance->data(), $params, $this->lastActor($instance, $actorId),
@@ -789,6 +831,11 @@ final class Engine
         }
         if (in_array($key, $chain, true) || $depth >= $this->config->maxSubprocessDepth) {
             $this->fail($instance, $nodeId, 'subprocess_loop');
+
+            return [];
+        }
+        if (++$this->subprocessesLaunched > max(1, $this->config->maxSubprocessesPerCall)) {
+            $this->fail($instance, $nodeId, 'subprocess_limit');
 
             return [];
         }
@@ -906,6 +953,13 @@ final class Engine
     {
         $limit = max(1, $this->config->maxAssignees);
         $selectors = array_diff_key($who, array_flip(Schema::RESERVED_WHO));
+        foreach ($this->catalog->selectors() as $key => $selector) {
+            // A selector with declared options takes only one of them (the values are this application's, not the schema's).
+            if (isset($selectors[$key]) && $selector['type'] === 'select' && $selector['options'] !== []
+                && !in_array((string) $selectors[$key], array_map(static fn ($o) => (string) ($o['value'] ?? ''), $selector['options']), true)) {
+                unset($selectors[$key]);
+            }
+        }
         $found = $selectors !== [] ? $this->directory->resolve($instance->tenant, $selectors, $instance, $limit) : Assignment::nobody();
         if ($found->queue !== null && $found->queue !== '') {
             return $found;
@@ -917,11 +971,16 @@ final class Engine
         if (!empty($who['actor']) && $actorId !== null && $actorId !== '' && $actorId !== '0') {
             $users[] = $actorId;
         }
+        $named = [];
         foreach ((array) ($who['users'] ?? []) as $id) {
             if (is_scalar($id) && (string) $id !== '' && (string) $id !== '0') {
-                $users[] = (string) $id;
+                $named[] = (string) $id;
             }
         }
+        if ($named !== [] && $this->directory instanceof UserFilter) {
+            $named = array_map('strval', $this->directory->allowedUsers($instance->tenant, array_values(array_unique($named))));
+        }
+        array_push($users, ...$named);
 
         return new Assignment(array_slice(array_values(array_unique(array_map('strval', $users))), 0, $limit));
     }
@@ -1071,7 +1130,7 @@ final class Engine
         }
         $url = trim(Texts::fill($template, $context));
 
-        return preg_match('~^https://[^\s{}]+$~i', $url) || (str_starts_with($url, '/') && !str_starts_with($url, '//')) ? $url : null;
+        return Urls::safe($url) ? $url : null;
     }
 
     private function runUrl(Instance $instance): ?string
@@ -1102,6 +1161,9 @@ final class Engine
     /** One process is changed by one worker at a time. */
     private function locked(string $instanceId, callable $callback): void
     {
+        if ($this->lockDepth === 0) {
+            $this->subprocessesLaunched = 0;
+        }
         $this->lockDepth++;
         try {
             $this->locker->run('flow:i:' . $instanceId, function () use ($instanceId, $callback): void {
@@ -1118,6 +1180,17 @@ final class Engine
             [, $id] = array_shift($this->toCancel);
             $this->cancel($id, null, $this->texts->trans('run.parent_stopped'));
         }
+    }
+
+    /** What a person may decide on this step: done (task), approved / returned / rejected (approval), cancelled (any). */
+    private function acceptsOutcome(Instance $instance, Step $step, string $outcome): bool
+    {
+        if ($outcome === 'cancelled' || $step->type === 'action') {
+            return true;
+        }
+        $node = $this->definition($instance)?->node($step->node) ?? [];
+
+        return in_array($outcome, ($node['kind'] ?? 'task') === 'approval' ? ['approved', 'returned', 'rejected'] : ['done'], true);
     }
 
     private function idOf(Instance|string $instance): string

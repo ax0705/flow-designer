@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'nežinomas žingsnio tipas',
         'subprocess_unavailable' => 'subproceso procesas nepasiekiamas arba išjungtas',
         'subprocess_loop' => 'subprocesai paleidžia vienas kitą ratu',
+        'subprocess_limit' => 'per daug subprocesų vienu metu',
     ],
     'describe' => [
         'manual' => 'Paleidžiamas rankiniu būdu',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Procesas „{process}“ ({subject}): žingsnis „{step}“ vis dar neatliktas.',
         'action' => [
             'unknown' => 'Veiksmo „:key“ serveryje nėra.',
+            'param_invalid' => 'Lauko „:field“ reikšmė nėra tarp leistinų variantų.',
             'crashed' => 'Vidinė veiksmo klaida — pakartosime.',
             'retried_note' => 'Veiksmą pakartojo :name.',
             'task_title' => 'Nepavyko: {last.action} — {subject}',

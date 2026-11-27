@@ -22,6 +22,8 @@ final class Config
      *        (e.g. 'app::hiring.title'); return null for a plain text
      * @param (\Closure(Instance $instance): ?string)|null $runUrl Link to the page of a running process (used in tasks and reminders)
      * @param string $timezone Time zone of dates written for people (RunMap)
+     * @param int $maxSubprocessesPerCall How many subprocesses one call of the engine (start, event, decision, timer) may launch in total —
+     *        protects from a schema that fans out into thousands of processes
      */
     public function __construct(
         public array $locales = ['en', 'uk'],
@@ -38,6 +40,7 @@ final class Config
         public ?\Closure $runUrl = null,
         public string $timezone = 'UTC',
         public string $dateFormat = 'd.m H:i',
+        public int $maxSubprocessesPerCall = 100,
     ) {
         $this->locales = array_values(array_unique(array_filter(array_map('strval', $locales)))) ?: ['en'];
     }

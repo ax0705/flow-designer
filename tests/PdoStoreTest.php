@@ -19,10 +19,12 @@ use FlowDesigner\Support\Labels;
 use FlowDesigner\Support\Translator;
 use FlowDesigner\Tasks\PdoTaskGateway;
 use PDO;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 
-#[RequiresPhpExtension('pdo_sqlite')]
+/**
+ * Runs on SQLite in memory; on MySQL / MariaDB or PostgreSQL when FLOW_TEST_DSN is set
+ * (FLOW_TEST_DSN="pgsql:host=127.0.0.1;port=5432;dbname=flow" FLOW_TEST_USER=… FLOW_TEST_PASSWORD=…) — tables wf_* are dropped before and after.
+ */
 final class PdoStoreTest extends TestCase
 {
     private PDO $pdo;
@@ -37,7 +39,16 @@ final class PdoStoreTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->pdo = new PDO('sqlite::memory:');
+        $dsn = (string) getenv('FLOW_TEST_DSN');
+        if ($dsn === '') {
+            if (!extension_loaded('pdo_sqlite')) {
+                $this->markTestSkipped('pdo_sqlite is not installed');
+            }
+            $this->pdo = new PDO('sqlite::memory:');
+        } else {
+            $this->pdo = new PDO($dsn, (string) getenv('FLOW_TEST_USER'), (string) getenv('FLOW_TEST_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $this->dropTables();
+        }
         (new SchemaInstaller($this->pdo, 'wf_'))->install();
         (new SchemaInstaller($this->pdo, 'wf_'))->install(); // twice is fine
         $this->store = new PdoStore($this->pdo, 'wf_');
@@ -48,6 +59,20 @@ final class PdoStoreTest extends TestCase
         $this->definitions = new Definitions($this->store, $this->schema);
         $this->clock = new FrozenClock(new \DateTimeImmutable('2026-03-02 08:00:00', new \DateTimeZone('UTC')));
         $this->engine = new Engine($this->store, $this->config, $this->catalog, new RoleDirectory(['sales' => ['u1']]), $this->tasks, clock: $this->clock);
+    }
+
+    protected function tearDown(): void
+    {
+        if ((string) getenv('FLOW_TEST_DSN') !== '' && isset($this->pdo)) {
+            $this->dropTables();
+        }
+    }
+
+    private function dropTables(): void
+    {
+        foreach (['definitions', 'instances', 'steps', 'log', 'inbox', 'tasks'] as $table) {
+            $this->pdo->exec('DROP TABLE IF EXISTS wf_' . $table);
+        }
     }
 
     public function test_installer_sql_for_every_driver(): void

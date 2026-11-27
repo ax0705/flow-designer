@@ -49,6 +49,7 @@ composer require ax0705/flow-designer
 ```
 
 Requirements: PHP 8.1+, ext-pdo, ext-json, ext-mbstring; a database supported by PDO (MySQL / MariaDB, PostgreSQL, SQLite).
+Laravel: 12 or 13 (11 works but no longer gets security fixes). The whole suite runs on every change for PHP 8.1 – 8.5 on MySQL, PostgreSQL and SQLite.
 
 The browser part is already built: `vendor/ax0705/flow-designer/dist/flow-designer.js` and `flow-designer.css`
 (React and the diagram library are inside — nothing else to install). Copy both files to a public folder
@@ -220,7 +221,22 @@ final class MyDirectory implements FlowDesigner\Contracts\Directory
 }
 ```
 
-Only selector keys are passed (`actor`, `subject`, `users` are handled by the engine).
+Only selector keys are passed (`actor`, `subject`, `users` are handled by the engine). A selector that declares options
+takes only one of them — a value typed into the schema that is not among the options is dropped.
+
+**Specific people.** "Who → users" holds user ids typed by the designer. In a multi-tenant application implement
+`Contracts\UserFilter` on your Directory so the engine keeps only the people of the tenant:
+
+```php
+final class MyDirectory implements Directory, UserFilter
+{
+    public function allowedUsers(string $tenant, array $ids): array
+    {
+        return User::where('tenant_id', $tenant)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (string) $id)->all();
+    }
+    // resolve() as above
+}
+```
 
 ### TaskGateway — where tasks go
 
@@ -248,7 +264,9 @@ final class CrmTasks implements FlowDesigner\Contracts\TaskGateway
 $engine->taskFinished(new TaskFinished($tenant, $activity->external_key, 'done', $userId, $userName, $note));
 ```
 
-Do not call `taskFinished()` for closes the engine made itself (`close()`).
+Do not call `taskFinished()` for closes the engine made itself (`close()`). The engine accepts only the results a step offers —
+`done` for a task, `approved` / `returned` / `rejected` for an approval, `cancelled` for any — so a person cannot choose a line
+by sending another result; your gateway should still check that the person is the assignee.
 
 ### Notifier
 
@@ -258,7 +276,8 @@ final class MyNotifier implements FlowDesigner\Contracts\Notifier
     public function send(Notification $n): bool
     {
         foreach ($n->users as $id) {
-            $user = User::find($id);
+            $user = User::where('tenant_id', $n->tenant)->find($id);   // always within the tenant
+            if ($user === null) continue;
             Mail::to($user)->send(new FlowMessage($n->title($user->locale), $n->body($user->locale), $n->url));
         }
         return true;
@@ -271,7 +290,8 @@ final class MyNotifier implements FlowDesigner\Contracts\Notifier
 ### Locker
 
 `NullLocker` (one worker), `FileLocker($dir)` (one server), `MysqlLocker($pdo)`, `Laravel\CacheLocker` (shared cache).
-All are re-entrant.
+All are re-entrant. Use a real locker as soon as web requests and cron may touch the same process. System actions run inside
+the lock: keep `CacheLocker`'s lifetime (default 600 s) longer than your slowest action.
 
 ### Store
 
@@ -476,11 +496,18 @@ notifications carry every language, so each person can get their own.
   a tenant's own definition with the same key wins.
 * Your controllers check permissions (who may design, start, cancel). The library never trusts the graph from the browser:
   `Schema::normalize()` removes unknown fields, tags, unsafe URLs (only `https://`, `/path` or a `{data.*}` placeholder) and
-  limits sizes; `Definitions::save()` rejects JSON over 400 KB.
+  limits sizes; `Definitions::save()` rejects JSON over 400 KB. Links are checked again after `{placeholders}` are filled:
+  backslashes, spaces and control characters are refused (`/\evil.com` would lead off your site) — `Support\Urls::safe()`.
+* Pass the tenant to management calls made from requests: `$engine->cancel($id, $userId, $name, tenant: $tenant)` (also `pause`,
+  `resume`, `retryAction`) — an id of another tenant is then ignored.
+* Specific people of a schema — `Contracts\UserFilter` (above); select parameters of system actions take only the options
+  your `params()` returns for the tenant, otherwise the action fails without running.
 * Limits (Config): `maxNodes` 80, `maxEdges` 200, `maxAssignees` 20, `maxStepsPerRun` 200 (stops endless loops),
-  `maxSubprocessDepth` 3, `maxPending` 200 decisions while paused.
+  `maxSubprocessDepth` 3, `maxSubprocessesPerCall` 100 (subprocesses one call may launch in total — a schema cannot fan out
+  into thousands of processes), `maxPending` 200 decisions while paused.
 * Print the config JSON with `JSON_HEX_TAG | JSON_HEX_AMP` (as in the examples) — it is inside a `<script>` tag.
-* Event ids (`eventId`) are remembered in `flow_inbox`; prune them (`PdoStore::pruneInbox(30)`, Laravel: `flow:prune`).
+* Event ids (`eventId`) are per tenant and remembered in `flow_inbox` (as a hash); the same event delivered twice, even at the
+  same moment, is processed once (under a lock). Prune them (`PdoStore::pruneInbox(30)`, Laravel: `flow:prune`).
 
 ## 13. Recipes: vTiger CRM and other existing systems
 

@@ -49,6 +49,7 @@ composer require ax0705/flow-designer
 ```
 
 Потрібно: PHP 8.1+, ext-pdo, ext-json, ext-mbstring; база даних, яку підтримує PDO (MySQL / MariaDB, PostgreSQL, SQLite).
+Laravel: 12 або 13 (11 працює, але вже не отримує виправлень безпеки). Усі тести виконуються після кожної зміни на PHP 8.1 – 8.5 з MySQL, PostgreSQL і SQLite.
 
 Частина для браузера вже зібрана: `vendor/ax0705/flow-designer/dist/flow-designer.js` і `flow-designer.css`
 (React і бібліотека схем — усередині, більше нічого встановлювати не треба). Скопіюйте обидва файли в публічну теку
@@ -220,7 +221,22 @@ final class MyDirectory implements FlowDesigner\Contracts\Directory
 }
 ```
 
-Сюди приходять лише ключі селекторів (`actor`, `subject`, `users` обробляє рушій).
+Сюди приходять лише ключі селекторів (`actor`, `subject`, `users` обробляє рушій). Селектор із варіантами приймає лише один
+із них — значення, вписане в схему, якого серед варіантів немає, відкидається.
+
+**Конкретні люди.** «Кому → люди» містить id людей, які вписав автор схеми. У застосунку з кількома організаціями
+реалізуйте `Contracts\UserFilter` у своєму Directory — рушій залишить лише людей цієї організації:
+
+```php
+final class MyDirectory implements Directory, UserFilter
+{
+    public function allowedUsers(string $tenant, array $ids): array
+    {
+        return User::where('tenant_id', $tenant)->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (string) $id)->all();
+    }
+    // resolve() — як вище
+}
+```
 
 ### TaskGateway — куди йдуть задачі
 
@@ -248,7 +264,9 @@ final class CrmTasks implements FlowDesigner\Contracts\TaskGateway
 $engine->taskFinished(new TaskFinished($tenant, $activity->external_key, 'done', $userId, $userName, $note));
 ```
 
-Не викликайте `taskFinished()` для закриттів, які зробив сам рушій (`close()`).
+Не викликайте `taskFinished()` для закриттів, які зробив сам рушій (`close()`). Рушій приймає лише результати, які пропонує крок, —
+`done` для задачі, `approved` / `returned` / `rejected` для погодження, `cancelled` для будь-якого, — тож людина не вибере лінію,
+надіславши інший результат; ваш шлюз задач однаково має перевіряти, що це виконавець задачі.
 
 ### Notifier
 
@@ -258,7 +276,8 @@ final class MyNotifier implements FlowDesigner\Contracts\Notifier
     public function send(Notification $n): bool
     {
         foreach ($n->users as $id) {
-            $user = User::find($id);
+            $user = User::where('tenant_id', $n->tenant)->find($id);   // завжди в межах організації
+            if ($user === null) continue;
             Mail::to($user)->send(new FlowMessage($n->title($user->locale), $n->body($user->locale), $n->url));
         }
         return true;
@@ -271,7 +290,8 @@ final class MyNotifier implements FlowDesigner\Contracts\Notifier
 ### Locker
 
 `NullLocker` (один обробник), `FileLocker($dir)` (один сервер), `MysqlLocker($pdo)`, `Laravel\CacheLocker` (спільний кеш).
-Усі повторно-вхідні.
+Усі повторно-вхідні. Справжнє блокування потрібне, щойно веб-запити й cron можуть торкатися того самого процесу. Дії системи
+виконуються під блокуванням: час життя `CacheLocker` (за замовчуванням 600 с) має бути довшим за найповільнішу дію.
 
 ### Store
 
@@ -476,11 +496,18 @@ $translator->extend('uk', ['designer' => ['types' => ['task' => 'Доручен�
   спільна (шаблон); власна схема організації з тим самим ключем має пріоритет.
 * Права перевіряють ваші контролери (хто конструює, запускає, зупиняє). Бібліотека не довіряє графу з браузера:
   `Schema::normalize()` прибирає невідомі поля, теги, небезпечні адреси (лише `https://`, `/шлях` або підстановка `{data.*}`)
-  і обмежує розміри; `Definitions::save()` відхиляє JSON понад 400 КБ.
+  і обмежує розміри; `Definitions::save()` відхиляє JSON понад 400 КБ. Посилання перевіряються ще раз після підстановок
+  `{…}`: зворотна коса риска, пробіли й керівні символи — відмова (`/\evil.com` вивело б за межі сайту) — `Support\Urls::safe()`.
+* У виклики керування із запитів передавайте організацію: `$engine->cancel($id, $userId, $name, tenant: $tenant)` (також `pause`,
+  `resume`, `retryAction`) — id чужої організації тоді ігнорується.
+* Конкретні люди схеми — `Contracts\UserFilter` (вище); параметри-списки дій системи приймають лише варіанти, які ваш `params()`
+  повертає для організації, інакше дія не виконується й завершується помилкою.
 * Межі (Config): `maxNodes` 80, `maxEdges` 200, `maxAssignees` 20, `maxStepsPerRun` 200 (зупиняє нескінченні цикли),
-  `maxSubprocessDepth` 3, `maxPending` 200 рішень під час паузи.
+  `maxSubprocessDepth` 3, `maxSubprocessesPerCall` 100 (скільки підпроцесів усього може запустити один виклик — схема не
+  розростеться в тисячі процесів), `maxPending` 200 рішень під час паузи.
 * Друкуйте JSON конфігу з `JSON_HEX_TAG | JSON_HEX_AMP` (як у прикладах) — він усередині тегу `<script>`.
-* Id подій (`eventId`) запам'ятовуються в `flow_inbox`; чистіть їх (`PdoStore::pruneInbox(30)`, Laravel: `flow:prune`).
+* Id подій (`eventId`) — окремо для кожної організації, запам'ятовуються в `flow_inbox` (хешем); та сама подія, доставлена
+  двічі навіть одночасно, обробляється один раз (під блокуванням). Чистіть їх (`PdoStore::pruneInbox(30)`, Laravel: `flow:prune`).
 
 ## 13. Рецепти: vTiger CRM та інші наявні системи
 

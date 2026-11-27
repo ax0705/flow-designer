@@ -1,5 +1,7 @@
 # Flow Designer
 
+[![tests](https://github.com/ax0705/flow-designer/actions/workflows/tests.yml/badge.svg)](https://github.com/ax0705/flow-designer/actions/workflows/tests.yml)
+
 **Visual business-process designer and workflow engine for PHP 8.1+.** Draw a process in the browser — tasks for people,
 approvals, conditions, timers, waiting for events, parallel branches, subprocesses, actions of your system — publish it,
 and the engine runs it. Works with **Laravel** and with **plain PHP** (any framework, any CRM).
@@ -27,11 +29,14 @@ and the engine runs it. Works with **Laravel** and with **plain PHP** (any frame
 composer require ax0705/flow-designer
 ```
 
+Tested on every change: PHP 8.1 – 8.5; Laravel 12 and 13 (11 works, but no longer gets security fixes); MySQL 8, PostgreSQL 17, SQLite.
+
 ## In 30 lines (plain PHP)
 
 ```php
 use FlowDesigner\{Catalog, Config, Engine, Schema};
 use FlowDesigner\Designer\{Definitions, DesignerConfig};
+use FlowDesigner\Locks\FileLocker;
 use FlowDesigner\Storage\{PdoStore, SchemaInstaller};
 use FlowDesigner\Tasks\PdoTaskGateway;
 
@@ -42,7 +47,7 @@ $catalog = (new Catalog())->event('deal.won', 'Deal won')->selector('role', 'Rol
 $config  = new Config(locales: ['en'], locale: 'en');
 $store   = new PdoStore($pdo);
 $tasks   = new PdoTaskGateway($pdo);
-$engine  = new Engine($store, $config, $catalog, new MyDirectory(), $tasks);
+$engine  = new Engine($store, $config, $catalog, new MyDirectory(), $tasks, locker: new FileLocker(__DIR__ . '/locks'));
 
 // designer page: print (new DesignerConfig($catalog, $config))->designer($draft, 'main', 'en', $urls) as JSON
 // + <script src="vendor/ax0705/flow-designer/dist/flow-designer.js">; save/publish via Definitions.
@@ -74,7 +79,8 @@ php -S 127.0.0.1:8090 -t examples/plain-php
 ## Development
 
 ```bash
-composer install && vendor/bin/phpunit      # PHP tests
+composer install && vendor/bin/phpunit      # PHP tests (SQLite)
+FLOW_TEST_DSN='pgsql:host=127.0.0.1;dbname=flow' FLOW_TEST_USER=… FLOW_TEST_PASSWORD=… vendor/bin/phpunit   # on a real database
 npm install && npm run build                # rebuilds dist/ (commit the result)
 ```
 

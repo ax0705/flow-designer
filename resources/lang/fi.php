@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'tuntematon vaihetyyppi',
         'subprocess_unavailable' => 'aliprosessin prosessi ei ole käytettävissä tai on pois päältä',
         'subprocess_loop' => 'aliprosessit käynnistävät toisiaan kehässä',
+        'subprocess_limit' => 'liian monta aliprosessia kerralla',
     ],
     'describe' => [
         'manual' => 'Käynnistetään käsin',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Prosessi ”{process}” ({subject}): vaihe ”{step}” on yhä tekemättä.',
         'action' => [
             'unknown' => 'Toimintoa ”:key” ei ole palvelimella.',
+            'param_invalid' => 'Kentän ”:field” arvo ei ole sallittujen vaihtoehtojen joukossa.',
             'crashed' => 'Toiminnon sisäinen virhe — yritetään uudelleen.',
             'retried_note' => 'Toiminnon yritti uudelleen :name.',
             'task_title' => 'Epäonnistui: {last.action} — {subject}',

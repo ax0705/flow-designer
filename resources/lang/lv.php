@@ -385,6 +385,7 @@ return [
         'unknown_type' => 'nezināms soļa veids',
         'subprocess_unavailable' => 'apakšprocesa process nav pieejams vai ir izslēgts',
         'subprocess_loop' => 'apakšprocesi palaiž cits citu pa apli',
+        'subprocess_limit' => 'pārāk daudz apakšprocesu vienlaikus',
     ],
     'describe' => [
         'manual' => 'Tiek palaists manuāli',
@@ -434,6 +435,7 @@ return [
         'escalated_body' => 'Process “{process}” ({subject}): solis “{step}” joprojām nav izpildīts.',
         'action' => [
             'unknown' => 'Darbības “:key” serverī nav.',
+            'param_invalid' => 'Lauka “:field” vērtība nav starp atļautajām iespējām.',
             'crashed' => 'Darbības iekšēja kļūda — atkārtosim.',
             'retried_note' => 'Darbību atkārtoja :name.',
             'task_title' => 'Neizdevās: {last.action} — {subject}',
