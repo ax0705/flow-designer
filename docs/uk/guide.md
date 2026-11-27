@@ -401,6 +401,22 @@ $runConfig = $designerConfig->run($instance, $runMap, 'uk');
 У налаштуваннях перегляду — лише те, що треба для малювання: види кроків, перекладені назви, розташування й лінії; налаштування кроків
 (кому, тексти задач, параметри дій) у браузер не потрапляють.
 
+### Схема словами
+
+Для сторінки процесу, друку, листа чи погодження процесу людьми, які не відкривають конструктор:
+
+```php
+$describe = new Describe($catalog, $config, $translator);
+$out = $describe->describe($definition, $tenant, 'uk', ['position' => $positions]);   // варіанти селекторів, що вантажаться для організації
+echo $describe->text($definition, $tenant, 'uk');                                       // те саме простим текстом
+```
+
+`$out['trigger']` — `{event, label, once}`; `$out['steps']` — у порядку проходження (кінці — після решти, недосяжні від початку —
+в самому кінці, `reachable: false`), кожен із `type_label`, перекладеною `name`, `facts` — `{key, label, value}`
+(who, fallback, due, escalate, close_on, checklist з `items`, wait_for, timeout, duration, rule / else, to, channels, action,
+action_fail, subprocess з `process`, `process_name`, `wait`, `mode`, parallel, join, result) — і `exits` — `{to, to_name, outcomes, labels}`.
+Тривалість — «2 дні», «1 день 6 годин», «30 хвилин» за правилами множини кожної мови (`Translator::choice()`).
+
 ## 10. Laravel
 
 ```bash
@@ -410,7 +426,7 @@ php artisan vendor:publish --tag=flow-designer-assets     # public/vendor/flow-d
 php artisan vendor:publish --tag=flow-designer-config     # за бажанням
 ```
 
-Усе — у контейнері: `Engine`, `Definitions`, `DesignerConfig`, `RunMap`, `Labels`, `Catalog`, `ActionRegistry`,
+Усе — у контейнері: `Engine`, `Definitions`, `DesignerConfig`, `Describe`, `RunMap`, `Labels`, `Catalog`, `ActionRegistry`,
 `Store` (PdoStore на вашому підключенні до БД), `TaskGateway` (таблиця `flow_tasks`, якщо не прив'язали свій), `Locker` (блокування кешу).
 `flow:tick` планується щохвилини, `flow:prune` — щодня (вимкнути: `schedule => false`).
 
@@ -447,6 +463,8 @@ $translator = new Translator('en');
 $translator->extend('es', require 'flow-designer-es.php');            // та сама структура, що en.php
 $translator->extend('uk', ['designer' => ['types' => ['task' => 'Доручення']]]);
 ```
+
+Форми множини — через `|` у порядку правил мови: `$translator->choice('describe.days', 3, [], 'uk')` → «3 дні».
 
 Передайте перекладач у `Engine`, `Definitions`, `DesignerConfig`, `Labels`. У Laravel: `vendor:publish --tag=flow-designer-lang`,
 далі правте `lang/vendor/flow-designer/*.php`. `Config::$locales` — мови, якими можна писати тексти схеми;
@@ -485,6 +503,7 @@ $translator->extend('uk', ['designer' => ['types' => ['task' => 'Доручен�
 | `Catalog`, `Config` | що пропонує ваш застосунок; налаштування |
 | `Designer\Definitions` | чернетки, автозбереження, публікація |
 | `Designer\DesignerConfig` | JSON для `mountDesigner` / `mountRun` |
+| `Designer\Describe` | схема словами (структуровано й простим текстом) |
 | `Run\RunMap`, `Support\Labels` | стан запуску й слова для людей |
 | `Storage\PdoStore`, `Storage\MemoryStore`, `Storage\SchemaInstaller` | зберігання |
 | `Tasks\PdoTaskGateway` | готовий список задач |

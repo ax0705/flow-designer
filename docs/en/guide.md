@@ -401,6 +401,22 @@ $runConfig = $designerConfig->run($instance, $runMap, 'en');
 The run config carries only what drawing needs — step types, translated names, positions and lines; step settings
 (who, task texts, action parameters) never reach the browser.
 
+### The schema in words
+
+For a process page, a printout, an e-mail or an approval of the process by people who do not open the designer:
+
+```php
+$describe = new Describe($catalog, $config, $translator);
+$out = $describe->describe($definition, $tenant, 'en', ['position' => $positions]);   // options of selectors loaded per tenant
+echo $describe->text($definition, $tenant, 'en');                                       // the same as plain text
+```
+
+`$out['trigger']` — `{event, label, once}`; `$out['steps']` — in the order a run passes them (ends last, steps not reachable
+from the start at the very end, `reachable: false`), each with `type_label`, translated `name`, `facts` — `{key, label, value}`
+(who, fallback, due, escalate, close_on, checklist with `items`, wait_for, timeout, duration, rule / else, to, channels, action,
+action_fail, subprocess with `process`, `process_name`, `wait`, `mode`, parallel, join, result) — and `exits` — `{to, to_name, outcomes, labels}`.
+Durations come out as "2 days", "1 day 6 hours", "30 minutes" with the plural rules of each language (`Translator::choice()`).
+
 ## 10. Laravel
 
 ```bash
@@ -410,7 +426,7 @@ php artisan vendor:publish --tag=flow-designer-assets     # public/vendor/flow-d
 php artisan vendor:publish --tag=flow-designer-config     # optional
 ```
 
-Everything is in the container: `Engine`, `Definitions`, `DesignerConfig`, `RunMap`, `Labels`, `Catalog`, `ActionRegistry`,
+Everything is in the container: `Engine`, `Definitions`, `DesignerConfig`, `Describe`, `RunMap`, `Labels`, `Catalog`, `ActionRegistry`,
 `Store` (PdoStore on your DB connection), `TaskGateway` (the `flow_tasks` table unless you bind yours), `Locker` (cache locks).
 `flow:tick` is scheduled every minute and `flow:prune` daily (turn off: `schedule => false`).
 
@@ -447,6 +463,8 @@ $translator = new Translator('en');
 $translator->extend('es', require 'flow-designer-es.php');            // same structure as en.php
 $translator->extend('en', ['designer' => ['types' => ['task' => 'To-do']]]);
 ```
+
+Plural forms are separated by `|` in the order of the language rules: `$translator->choice('describe.days', 3, [], 'uk')` → "3 дні".
 
 Pass the translator to `Engine`, `Definitions`, `DesignerConfig`, `Labels`. In Laravel: `vendor:publish --tag=flow-designer-lang`
 then edit `lang/vendor/flow-designer/*.php`. `Config::$locales` — languages schema texts may be written in;
@@ -485,6 +503,7 @@ notifications carry every language, so each person can get their own.
 | `Catalog`, `Config` | what your app offers; settings |
 | `Designer\Definitions` | drafts, autosave, publish |
 | `Designer\DesignerConfig` | JSON for `mountDesigner` / `mountRun` |
+| `Designer\Describe` | the schema in words (structured and plain text) |
 | `Run\RunMap`, `Support\Labels` | run state and words for people |
 | `Storage\PdoStore`, `Storage\MemoryStore`, `Storage\SchemaInstaller` | storage |
 | `Tasks\PdoTaskGateway` | ready task list |

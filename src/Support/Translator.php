@@ -71,6 +71,54 @@ final class Translator
     }
 
     /**
+     * A text with plural forms: forms are separated by "|" in the order of the language rules
+     * (en: one|other; uk, pl, lt: one|few|many; lv: zero|one|other; crh: one form). :count is filled in.
+     *
+     *   $translator->choice('describe.days', 3, [], 'uk');   // "3 дні"
+     *
+     * @param array<string, string|int|float> $replace
+     */
+    public function choice(string $key, int $count, array $replace = [], ?string $locale = null): string
+    {
+        $locale ??= $this->fallback;
+        $line = $this->find($key, $locale);
+        if (!is_string($line)) {
+            $locale = $this->fallback;
+            $line = $this->find($key, $locale);
+        }
+        if (!is_string($line)) {
+            return $key;
+        }
+        $forms = explode('|', $line);
+        $form = $forms[min(self::pluralIndex($locale, $count), count($forms) - 1)];
+        $replace = ['count' => $count] + $replace;
+        uksort($replace, static fn ($a, $b) => mb_strlen((string) $b) <=> mb_strlen((string) $a));
+        foreach ($replace as $name => $value) {
+            $form = str_replace(':' . $name, (string) $value, $form);
+        }
+
+        return trim($form);
+    }
+
+    /** Index of the plural form for a number in a language. */
+    public static function pluralIndex(string $locale, int $count): int
+    {
+        $n = abs($count);
+        $lang = strtolower((string) strtok(str_replace('-', '_', $locale), '_'));
+
+        return match ($lang) {
+            'uk', 'ru', 'be', 'sr', 'hr', 'bs' => $n % 10 === 1 && $n % 100 !== 11 ? 0 : ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2),
+            'pl' => $n === 1 ? 0 : ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2),
+            'lt' => $n % 10 === 1 && $n % 100 !== 11 ? 0 : ($n % 10 >= 2 && ($n % 100 < 10 || $n % 100 >= 20) ? 1 : 2),
+            'lv' => $n === 0 ? 0 : ($n % 10 === 1 && $n % 100 !== 11 ? 1 : 2),
+            'cs', 'sk' => $n === 1 ? 0 : ($n >= 2 && $n <= 4 ? 1 : 2),
+            'crh', 'tr', 'az', 'ja', 'zh', 'ko', 'ka', 'kk' => 0,
+            'fr', 'pt' => $n <= 1 ? 0 : 1,
+            default => $n === 1 ? 0 : 1,
+        };
+    }
+
+    /**
      * A whole section (e.g. 'designer') for a locale, with missing keys taken from the fallback language.
      *
      * @return array<string, mixed>

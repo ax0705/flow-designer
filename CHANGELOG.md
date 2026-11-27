@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 — 2026-11-27
+
+* `Designer\Describe` — the schema in words: steps in the order a run passes them, translated facts of every step
+  (who, deadlines, reminders, waits, conditions, notifications, actions, subprocesses, results) and where each result leads;
+  `text()` gives the same as plain text. Registered in the Laravel container.
+* `Translator::choice()` — plural forms with the rules of each language.
+
 ## 1.0.0 — 2026-11-27
 
 First public release.

@@ -15,6 +15,7 @@ use FlowDesigner\Contracts\Notifier;
 use FlowDesigner\Contracts\Store;
 use FlowDesigner\Contracts\TaskGateway;
 use FlowDesigner\Designer\Definitions;
+use FlowDesigner\Designer\Describe;
 use FlowDesigner\Designer\DesignerConfig;
 use FlowDesigner\Engine;
 use FlowDesigner\Laravel\Commands\InstallCommand;
@@ -119,6 +120,7 @@ final class FlowDesignerServiceProvider extends ServiceProvider
         });
         $this->app->singleton(Labels::class, static fn (Application $app) => new Labels($app->make(Catalog::class), $app->make(Config::class), $app->make(Translator::class)));
         $this->app->singleton(DesignerConfig::class, static fn (Application $app) => new DesignerConfig($app->make(Catalog::class), $app->make(Config::class), $app->make(Translator::class)));
+        $this->app->singleton(Describe::class, static fn (Application $app) => new Describe($app->make(Catalog::class), $app->make(Config::class), $app->make(Translator::class)));
         $this->app->singleton(RunMap::class, static fn (Application $app) => new RunMap($app->make(Store::class), $app->make(Labels::class)));
     }
 
