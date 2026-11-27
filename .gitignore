@@ -1,0 +1,7 @@
+/vendor/
+/node_modules/
+/.phpunit.cache/
+/composer.lock
+/package-lock.json
+/examples/plain-php/demo.sqlite
+/examples/plain-php/invoices.log

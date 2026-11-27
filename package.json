@@ -1,0 +1,22 @@
+{
+    "name": "flow-designer",
+    "private": true,
+    "version": "1.0.0",
+    "description": "Browser bundle of ax0705/flow-designer (built into dist/, the PHP package ships the built files).",
+    "license": "MIT",
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@types/react": "^19.2.8",
+        "@types/react-dom": "^19.2.3",
+        "@vitejs/plugin-react": "^5.1.2",
+        "@xyflow/react": "12.10",
+        "react": "^19.2.3",
+        "react-dom": "^19.2.3",
+        "typescript": "^5.6.3",
+        "vite": "^7.0.7"
+    }
+}

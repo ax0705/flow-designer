@@ -1,0 +1,48 @@
+{
+    "name": "ax0705/flow-designer",
+    "description": "Visual business-process (BPM) designer and workflow engine for PHP: drag-and-drop schema editor, tasks for people, approvals, conditions, timers, parallel branches, subprocesses and system actions. Works with Laravel and plain PHP.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["bpm", "workflow", "business process", "process engine", "designer", "laravel", "approval", "automation"],
+    "homepage": "https://github.com/ax0705/flow-designer",
+    "require": {
+        "php": "^8.1",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "psr/log": "^1.1 || ^2.0 || ^3.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0 || ^10.0",
+        "phpunit/phpunit": "^10.5 || ^11.0"
+    },
+    "suggest": {
+        "illuminate/support": "To use the Laravel service provider, migrations and artisan commands (Laravel 10, 11, 12)."
+    },
+    "autoload": {
+        "psr-4": {
+            "FlowDesigner\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "FlowDesigner\\Tests\\": "tests/"
+        },
+        "files": ["tests/Fakes.php"]
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "FlowDesigner\\Laravel\\FlowDesignerServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
