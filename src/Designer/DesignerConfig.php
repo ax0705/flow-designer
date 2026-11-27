@@ -119,10 +119,20 @@ final class DesignerConfig
         $state = $map->build($instance, $locale, withLog: false);
         $graph = $state['graph'];
         unset($state['graph']);
+        // Only what drawing needs: the browser gets no step settings (who, texts of tasks, action parameters), names are already translated.
+        $nodes = [];
+        foreach ((array) ($graph['nodes'] ?? []) as $id => $node) {
+            if (is_array($node)) {
+                $nodes[(string) $id] = array_filter(['type' => (string) ($node['type'] ?? 'task'), 'kind' => $node['kind'] ?? null,
+                    'name' => $this->texts->of($node['name'] ?? '', [], $locale), 'ui' => $node['ui'] ?? null], static fn ($v) => $v !== null);
+            }
+        }
+        $edges = array_map(static fn (array $e) => array_filter(['from' => (string) ($e['from'] ?? ''), 'to' => (string) ($e['to'] ?? ''), 'on' => $e['on'] ?? null],
+            static fn ($v) => $v !== null), array_values(array_filter((array) ($graph['edges'] ?? []), 'is_array')));
 
         return [
             'locale' => $locale,
-            'graph' => $graph,
+            'graph' => ['nodes' => (object) $nodes, 'edges' => $edges],
             'map' => $state,
             'urls' => array_filter($urls, static fn ($u) => is_string($u) && $u !== ''),
             'headers' => $headers,

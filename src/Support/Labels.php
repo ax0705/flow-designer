@@ -86,7 +86,7 @@ final class Labels
             'outcome' => isset($d['outcome']) ? $this->outcome((string) $d['outcome'], $locale) : '',
             'event' => isset($d['event']) ? $this->event((string) $d['event'], $locale) : '',
             'reason' => isset($d['reason']) ? $this->failReason((string) $d['reason'], $locale) : '',
-            'name' => (string) ($d['name'] ?? $d['process'] ?? ''),
+            'name' => isset($d['name']) ? $this->texts()->of($d['name'], [], $locale) : (string) ($d['process'] ?? ''),
             'attempt' => (int) ($d['attempt'] ?? 0),
             'minutes' => (int) ($d['minutes'] ?? 0),
             'error' => (string) ($d['error'] ?? ''),

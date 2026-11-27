@@ -151,5 +151,15 @@ final class PdoStoreTest extends TestCase
         $this->assertSame('Задача', $config['t']['types']['task']);
         $this->assertSame('role', $config['catalog']['selectors'][0]['key']);
         $this->assertSame(['save' => '/s'], $config['urls']);
+
+        // The run view gets only what drawing needs: no "who", task texts or other step settings.
+        $designer = new DesignerConfig($this->catalog, $this->config);
+        $run = $designer->run($done, new RunMap($this->store, $designer->labels()), 'uk');
+        $nodes = json_decode((string) json_encode($run['graph']['nodes']), true);
+        $this->assertSame('done', $run['map']['nodes']['ok']['state']);
+        foreach ($nodes as $node) {
+            $this->assertSame([], array_diff(array_keys($node), ['type', 'kind', 'name', 'ui']));
+            $this->assertIsString($node['name']);
+        }
     }
 }

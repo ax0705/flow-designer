@@ -398,6 +398,8 @@ $runConfig = $designerConfig->run($instance, $runMap, 'en');
 
 `$map['current']` lists running steps (with `retry: true` for actions — call `$engine->retryAction()`),
 `$map['log']` the history (`at`, `node_name`, `line`, `user`). `PdoStore::instances($tenant, ['status' => 'running'])` lists runs.
+The run config carries only what drawing needs — step types, translated names, positions and lines; step settings
+(who, task texts, action parameters) never reach the browser.
 
 ## 10. Laravel
 

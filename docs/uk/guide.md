@@ -398,6 +398,8 @@ $runConfig = $designerConfig->run($instance, $runMap, 'uk');
 
 `$map['current']` — кроки, що виконуються (`retry: true` для дій — викликайте `$engine->retryAction()`),
 `$map['log']` — історія (`at`, `node_name`, `line`, `user`). `PdoStore::instances($tenant, ['status' => 'running'])` — список запусків.
+У налаштуваннях перегляду — лише те, що треба для малювання: види кроків, перекладені назви, розташування й лінії; налаштування кроків
+(кому, тексти задач, параметри дій) у браузер не потрапляють.
 
 ## 10. Laravel
 

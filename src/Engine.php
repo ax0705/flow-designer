@@ -805,7 +805,7 @@ final class Engine
         }
         $step->data = ['child' => $child->id, 'process' => $key];
         $this->store->updateStep($step);
-        $this->log($instance, $nodeId, 'subprocess_started', ['process' => $key, 'child' => $child->id]);
+        $this->log($instance, $nodeId, 'subprocess_started', ['process' => $key, 'child' => $child->id, 'name' => $definition->name]);
 
         if (!$wait) {
             $step->status = Step::DONE;
