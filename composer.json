@@ -31,6 +31,9 @@
         "files": ["tests/Fakes.php"]
     },
     "extra": {
+        "branch-alias": {
+            "dev-main": "1.x-dev"
+        },
         "laravel": {
             "providers": [
                 "FlowDesigner\\Laravel\\FlowDesignerServiceProvider"

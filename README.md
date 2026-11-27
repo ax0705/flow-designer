@@ -17,7 +17,7 @@ and the engine runs it. Works with **Laravel** and with **plain PHP** (any frame
   tasks that close themselves on an event, subprocesses with results, system actions with retries, pause / resume / cancel.
 * **Run view:** the schema with the state of every step and the lines the run went along; history in words.
 * **Your app stays in charge:** events, roles, task list, notifications and actions are small interfaces you implement
-  (or use the bundled SQL task table). Multi-tenant. Texts in any language (English and Ukrainian included).
+  (or use the bundled SQL task table). Multi-tenant. Texts in any language (included: English, Ukrainian, Polish, German, Lithuanian, Latvian, Estonian, Finnish, Crimean Tatar).
 * **Storage:** MySQL / MariaDB, PostgreSQL, SQLite via PDO — or your own tables.
 
 ## Install

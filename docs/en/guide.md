@@ -438,11 +438,11 @@ Commands: `flow:tick`, `flow:install [--sql]`, `flow:prune [--days=30]`.
 
 ## 11. Texts and languages
 
-The library ships English and Ukrainian (`resources/lang/en.php`, `uk.php`). Add a language or change any text:
+The library ships English, Ukrainian, Polish, German, Lithuanian, Latvian, Estonian, Finnish and Crimean Tatar (`resources/lang/{en,uk,pl,de,lt,lv,et,fi,crh}.php`; Crimean Tatar in Latin script). Add a language or change any text:
 
 ```php
 $translator = new Translator('en');
-$translator->extend('pl', require 'flow-designer-pl.php');            // same structure as en.php
+$translator->extend('es', require 'flow-designer-es.php');            // same structure as en.php
 $translator->extend('en', ['designer' => ['types' => ['task' => 'To-do']]]);
 ```
 

@@ -438,11 +438,11 @@ public function boot(): void
 
 ## 11. Тексти й мови
 
-У бібліотеці — англійська й українська (`resources/lang/en.php`, `uk.php`). Додати мову або змінити будь-який текст:
+У бібліотеці — англійська, українська, польська, німецька, литовська, латиська, естонська, фінська й кримськотатарська (`resources/lang/{en,uk,pl,de,lt,lv,et,fi,crh}.php`; кримськотатарська — латинкою). Додати мову або змінити будь-який текст:
 
 ```php
 $translator = new Translator('en');
-$translator->extend('pl', require 'flow-designer-pl.php');            // та сама структура, що en.php
+$translator->extend('es', require 'flow-designer-es.php');            // та сама структура, що en.php
 $translator->extend('uk', ['designer' => ['types' => ['task' => 'Доручення']]]);
 ```
 

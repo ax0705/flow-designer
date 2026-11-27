@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace FlowDesigner\Support;
 
 /**
- * Texts of the library (designer interface, history, run view, messages the engine writes) in English and Ukrainian.
+ * Texts of the library (designer interface, history, run view, messages the engine writes) in English, Ukrainian, Polish, German,
+ * Lithuanian, Latvian, Estonian, Finnish and Crimean Tatar (Latin script).
  * Add a language or change any text:
  *
- *   $translator->extend('pl', require 'my-flow-designer-pl.php');   // same structure as resources/lang/en.php
+ *   $translator->extend('es', require 'my-flow-designer-es.php');   // same structure as resources/lang/en.php
  *   $translator->extend('en', ['designer' => ['types' => ['task' => 'To-do']]]);
  *
  * Keys are dotted paths: 'outcome.done', 'designer.types.task'. In schema texts use 'flow::outcome.done'.
